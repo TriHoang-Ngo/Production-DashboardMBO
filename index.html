@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Production Dashboard 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root{--bg:#0f1117;--bg2:#181b23;--bg3:#1e2130;--bd:rgba(255,255,255,.07);--t:#e4e6ef;--t2:#9498b0;--t3:#5c6080;--blue:#4e8ef7;--green:#2ec07c;--amber:#f5a623;--red:#e85d5d;--purple:#a78bfa;--teal:#38bdf8;--r:8px;--rL:12px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t);font-size:13px;line-height:1.5}
+
+  /* topbar */
+  .topbar{background:var(--bg2);border-bottom:1px solid var(--bd);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20}
+  .topbar-title{font-size:15px;font-weight:600;letter-spacing:-.2px}
+  .topbar-sub{font-size:11px;color:var(--t2);margin-top:2px;font-family:'JetBrains Mono',monospace}
+
+  /* week selector */
+  .week-bar{background:var(--bg2);border-bottom:1px solid var(--bd);padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:57px;z-index:19}
+  .week-label{font-size:11px;color:var(--t3);font-weight:500;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+  .week-pills{display:flex;flex-wrap:wrap;gap:5px}
+  .wp{padding:4px 9px;font-size:11px;font-family:'JetBrains Mono',monospace;border-radius:4px;cursor:pointer;border:1px solid var(--bd);background:var(--bg3);color:var(--t2);transition:all .12s;white-space:nowrap}
+  .wp:hover{background:var(--bg);color:var(--t)}
+  .wp.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .wp.ytd{background:var(--bg3);color:var(--purple);border-color:var(--purple)}
+  .wp.ytd.active{background:var(--purple);color:#fff}
+
+  /* tabs */
+  .tabs{display:flex;gap:2px;background:var(--bg2);border-bottom:1px solid var(--bd);padding:0 24px;position:sticky;top:107px;z-index:18}
+  .tab{padding:9px 16px;font-size:12px;font-weight:500;color:var(--t2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap}
+  .tab:hover{color:var(--t)}
+  .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+  /* pages */
+  .page{display:none;padding:20px 24px}
+  .page.active{display:block}
+
+  /* KPI */
+  .kpi-row{display:grid;gap:10px;margin-bottom:14px}
+  .r4{grid-template-columns:repeat(4,1fr)}
+  .r3{grid-template-columns:repeat(3,1fr)}
+  .r5{grid-template-columns:repeat(5,1fr)}
+  .kpi{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:12px 14px;position:relative;overflow:hidden}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+  .kpi.cl-blue::before{background:var(--blue)}.kpi.cl-green::before{background:var(--green)}.kpi.cl-amber::before{background:var(--amber)}.kpi.cl-red::before{background:var(--red)}.kpi.cl-purple::before{background:var(--purple)}.kpi.cl-teal::before{background:var(--teal)}
+  .kpi-label{font-size:10px;color:var(--t2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+  .kpi-value{font-size:23px;font-weight:600;font-family:'JetBrains Mono',monospace;line-height:1;margin-bottom:3px}
+  .kpi-value.cl-blue{color:var(--blue)}.kpi-value.cl-green{color:var(--green)}.kpi-value.cl-amber{color:var(--amber)}.kpi-value.cl-red{color:var(--red)}.kpi-value.cl-purple{color:var(--purple)}.kpi-value.cl-teal{color:var(--teal)}
+  .kpi-sub{font-size:11px;color:var(--t3)}
+
+  /* cards */
+  .card{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--rL);padding:14px 16px;margin-bottom:12px}
+  .card-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--t2);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+  .ct-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .col-6040{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-bottom:12px}
+
+  /* legend */
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:9px}
+  .leg{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--t2)}
+  .leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+  .leg-line{width:14px;height:2px;border-radius:1px;flex-shrink:0}
+  .leg-dash{width:14px;height:0;border-top:2px dashed;flex-shrink:0}
+
+  /* table */
+  .tbl{width:100%;border-collapse:collapse;font-size:12px}
+  .tbl th{color:var(--t3);text-align:left;padding:5px 7px;border-bottom:1px solid var(--bd);font-weight:500;font-size:11px}
+  .tbl td{padding:5px 7px;border-bottom:1px solid rgba(255,255,255,.03);color:var(--t2)}
+  .tbl tr:last-child td{border-bottom:none;font-weight:600;color:var(--t)}
+  .bar-cell{display:flex;align-items:center;gap:5px}
+  .bar-bg{flex:1;height:4px;background:var(--bg3);border-radius:2px}
+  .bar-fill{height:100%;border-radius:2px}
+  .pill{display:inline-flex;align-items:center;font-size:10px;font-family:'JetBrains Mono',monospace;padding:2px 6px;border-radius:8px;font-weight:500}
+  .pill-ok{background:rgba(46,192,124,.15);color:var(--green)}
+  .pill-warn{background:rgba(245,166,35,.15);color:var(--amber)}
+  .pill-bad{background:rgba(232,93,93,.15);color:var(--red)}
+
+  .h200{height:200px}.h220{height:220px}.h240{height:240px}.h260{height:260px}.h280{height:280px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Production Performance Dashboard</div>
+    <div class="topbar-sub" id="topbarSub">Injection Moulding · W01-26 → W23-26</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <span style="font-size:11px;font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--bd);padding:3px 9px;border-radius:16px;color:var(--t2)">Target OEE ≥ 85%</span>
+    <span style="font-size:11px;font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--bd);padding:3px 9px;border-radius:16px;color:var(--t2)">NG ≤ 1%</span>
+  </div>
+</div>
+
+<!-- Week selector -->
+<div class="week-bar">
+  <span class="week-label">Week:</span>
+  <div class="week-pills" id="weekPills"></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" data-tab="plan">📋 Chart Plan</div>
+  <div class="tab" data-tab="eff">⚡ Chart EFF</div>
+  <div class="tab" data-tab="oee">🔧 Chart OEE</div>
+  <div class="tab" data-tab="quality">✅ Chart Quality</div>
+</div>
+
+<!-- ══ PLAN ══ -->
+<div id="page-plan" class="page active">
+  <div class="kpi-row r4">
+    <div class="kpi cl-blue"><div class="kpi-label">Output Plan</div><div class="kpi-value cl-blue" id="kpi-plan-plan">—</div><div class="kpi-sub">pcs</div></div>
+    <div class="kpi cl-green"><div class="kpi-label">Output Actual</div><div class="kpi-value cl-green" id="kpi-plan-actual">—</div><div class="kpi-sub">pcs produced</div></div>
+    <div class="kpi cl-amber"><div class="kpi-label">Achievement Rate</div><div class="kpi-value cl-amber" id="kpi-plan-rate">—</div><div class="kpi-sub">vs plan</div></div>
+    <div class="kpi cl-purple"><div class="kpi-label">Attendance Rate</div><div class="kpi-value cl-purple" id="kpi-plan-attend">91.5%</div><div class="kpi-sub">W23 avg</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="ct-dot" style="background:var(--blue)"></span>Weekly Output — Plan vs Actual (pcs)</div>
+    <div class="legend">
+      <span class="leg"><span class="leg-sq" style="background:var(--blue)"></span>Plan</span>
+      <span class="leg"><span class="leg-sq" style="background:var(--green)"></span>Actual</span>
+      <span class="leg"><span class="leg-line" style="background:var(--amber)"></span>Achievement %</span>
+    </div>
+    <div style="position:relative" class="h260"><canvas id="planChart"></canvas></div>
+  </div>
+  <div class="two-col">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--purple)"></span>W23 Daily Attendance</div>
+      <div class="legend"><span class="leg"><span class="leg-sq" style="background:var(--blue)"></span>Present</span><span class="leg"><span class="leg-sq" style="background:var(--red)"></span>Absent</span><span class="leg"><span class="leg-line" style="background:var(--green)"></span>Rate %</span></div>
+      <div style="position:relative" class="h220"><canvas id="attendChart"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--amber)"></span>Achievement Rate by Week (%)</div>
+      <div style="position:relative" class="h220"><canvas id="achChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EFF ══ -->
+<div id="page-eff" class="page">
+  <div class="kpi-row r4">
+    <div class="kpi cl-green"><div class="kpi-label">Actual Hours</div><div class="kpi-value cl-green" id="kpi-eff-actual">—</div><div class="kpi-sub">labor hours</div></div>
+    <div class="kpi cl-blue"><div class="kpi-label">Target Hours</div><div class="kpi-value cl-blue" id="kpi-eff-target">—</div><div class="kpi-sub">planned hours</div></div>
+    <div class="kpi cl-amber"><div class="kpi-label">Efficiency</div><div class="kpi-value cl-amber" id="kpi-eff-rate">—</div><div class="kpi-sub">actual / target</div></div>
+    <div class="kpi cl-purple"><div class="kpi-label">YTD Efficiency</div><div class="kpi-value cl-purple">99.9%</div><div class="kpi-sub">44,270 / 44,235 hrs</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="ct-dot" style="background:var(--green)"></span>Weekly Labor Hours — Actual vs Target & Efficiency</div>
+    <div class="legend">
+      <span class="leg"><span class="leg-sq" style="background:var(--blue)"></span>Actual hrs</span>
+      <span class="leg"><span class="leg-sq" style="background:var(--t3)"></span>Target hrs</span>
+      <span class="leg"><span class="leg-line" style="background:var(--green)"></span>Efficiency %</span>
+      <span class="leg"><span class="leg-dash" style="border-color:var(--amber)"></span>100%</span>
+    </div>
+    <div style="position:relative" class="h280"><canvas id="effChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="ct-dot" style="background:var(--amber)"></span>Weekly Efficiency Distribution (%)</div>
+    <div style="position:relative" class="h220"><canvas id="effDistChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ OEE ══ -->
+<div id="page-oee" class="page">
+  <div class="kpi-row r5">
+    <div class="kpi cl-green"><div class="kpi-label">OEE</div><div class="kpi-value cl-green" id="kpi-oee-oee">—</div><div class="kpi-sub">Target ≥ 85%</div></div>
+    <div class="kpi cl-blue"><div class="kpi-label">Availability (A)</div><div class="kpi-value cl-blue" id="kpi-oee-a">—</div><div class="kpi-sub">Machine / Plan time</div></div>
+    <div class="kpi cl-amber"><div class="kpi-label">Performance (P)</div><div class="kpi-value cl-amber" id="kpi-oee-p">—</div><div class="kpi-sub">(FGs+NG) / Qty plan</div></div>
+    <div class="kpi cl-purple"><div class="kpi-label">Quality (Q)</div><div class="kpi-value cl-purple" id="kpi-oee-q">—</div><div class="kpi-sub">FGs / (FGs+NG)</div></div>
+    <div class="kpi cl-red"><div class="kpi-label">Downtime</div><div class="kpi-value cl-red" id="kpi-oee-dt">—</div><div class="kpi-sub">hours</div></div>
+  </div>
+  <div class="two-col">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--green)"></span>Weekly OEE vs 85% Target</div>
+      <div class="legend"><span class="leg"><span class="leg-sq" style="background:var(--green)"></span>OEE %</span><span class="leg"><span class="leg-dash" style="border-color:var(--red)"></span>85% target</span></div>
+      <div style="position:relative" class="h240"><canvas id="oeeBarChart"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--blue)"></span>OEE Components A · P · Q per Week</div>
+      <div class="legend"><span class="leg"><span class="leg-sq" style="background:var(--blue)"></span>A</span><span class="leg"><span class="leg-sq" style="background:var(--amber)"></span>P</span><span class="leg"><span class="leg-sq" style="background:var(--purple)"></span>Q</span></div>
+      <div style="position:relative" class="h240"><canvas id="oeeCompChart"></canvas></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="card-title"><span class="ct-dot" style="background:var(--red)"></span>Weekly Downtime (hours)</div>
+    <div style="position:relative" class="h200"><canvas id="dtChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ QUALITY ══ -->
+<div id="page-quality" class="page">
+  <div class="kpi-row r4">
+    <div class="kpi cl-red"><div class="kpi-label">NG Quantity</div><div class="kpi-value cl-red" id="kpi-q-ng">—</div><div class="kpi-sub">pcs scrapped</div></div>
+    <div class="kpi cl-amber"><div class="kpi-label">NG Rate</div><div class="kpi-value cl-amber" id="kpi-q-rate">—</div><div class="kpi-sub">Target ≤ 1.0%</div></div>
+    <div class="kpi cl-teal"><div class="kpi-label">Good Qty</div><div class="kpi-value cl-teal" id="kpi-q-good">—</div><div class="kpi-sub">pcs accepted</div></div>
+    <div class="kpi cl-blue"><div class="kpi-label">Scrap Value</div><div class="kpi-value cl-blue" id="kpi-q-scrap">—</div><div class="kpi-sub">USD</div></div>
+  </div>
+  <div class="col-6040">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--amber)"></span>Weekly NG Rate (%) vs 1% Target</div>
+      <div class="legend"><span class="leg"><span class="leg-sq" style="background:var(--amber)"></span>NG Rate %</span><span class="leg"><span class="leg-dash" style="border-color:var(--red)"></span>1% target</span></div>
+      <div style="position:relative" class="h240"><canvas id="ngRateChart"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--red)"></span>Weekly NG Quantity (pcs)</div>
+      <div style="position:relative" class="h240"><canvas id="ngQtyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="two-col" style="margin-top:12px">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--red)"></span>Top Defect Modes — <span id="defect-week-label" style="color:var(--t);margin-left:4px">W23-26</span></div>
+      <div style="position:relative" class="h240"><canvas id="defectChart"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title"><span class="ct-dot" style="background:var(--blue)"></span>Top Items by NG Qty — <span id="items-week-label" style="color:var(--t);margin-left:4px">W23-26</span></div>
+      <div style="overflow-x:auto"><table class="tbl" id="ngItemsTable">
+        <thead><tr><th>Item</th><th style="text-align:right">NG Qty</th><th style="text-align:right">NG Rate</th><th>Scrap $</th><th>Status</th></tr></thead>
+        <tbody id="ngItemsBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── All data embedded ──
+const DB = {"weeks":["W01-26","W02-26","W03-26","W04-26","W05-26","W06-26","W07-26","W09-26","W10-26","W11-26","W12-26","W13-26","W14-26","W15-26","W16-26","W17-26","W18-26","W19-26","W20-26","W21-26","W22-26","W23-26"],"by_week":{"W01-26":{"oee":{"A":89.04,"P":85.64,"Q":98.58,"OEE":75.17,"downtime":24.0,"semi_fgs":58616,"ng_qty":842},"plan":{"plan":54794.37989,"actual":51921,"rate":0.9475606823953785},"eff":{"actual":617,"target":533.0343401398927,"eff":0.8639130310208958},"quality":{"ng_total":1027,"good_total":66696,"ng_rate":1.5165,"scrap_value":698.13},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":768},{"Tên Lỗi":"Crack, Damage","Số lượng NG":130},{"Tên Lỗi":"Dent","Số lượng NG":34},{"Tên Lỗi":"Black/White spots","Số lượng NG":29},{"Tên Lỗi":"Warping","Số lượng NG":25},{"Tên Lỗi":"Scratch","Số lượng NG":25},{"Tên Lỗi":"Others","Số lượng NG":10}],"ng_items":[{"Mã sản phẩm KH":"MPJ0444","ng":600,"ng_rate":0.0242,"scrap":11.22},{"Mã sản phẩm KH":"S00143","ng":75,"ng_rate":0.0732,"scrap":256.48},{"Mã sản phẩm KH":"67972","ng":63,"ng_rate":0.0062,"scrap":2.78},{"Mã sản phẩm KH":"S00142","ng":55,"ng_rate":0.0576,"scrap":309.70},{"Mã sản phẩm KH":"MPJ1644-1","ng":45,"ng_rate":0.0038,"scrap":2.32},{"Mã sản phẩm KH":"GE9938219003","ng":34,"ng_rate":0.0254,"scrap":15.39},{"Mã sản phẩm KH":"S01232","ng":30,"ng_rate":0.0196,"scrap":31.21}]},"W02-26":{"oee":{"A":98.42,"P":88.85,"Q":99.23,"OEE":86.77,"downtime":23.5,"semi_fgs":221040,"ng_qty":1716},"plan":{"plan":214580,"actual":205070,"rate":0.9556808649454749},"eff":{"actual":2501.5,"target":2275.23,"eff":0.9095482385634017},"quality":{"ng_total":1523,"good_total":232032,"ng_rate":0.6521,"scrap_value":1109.8},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":832},{"Tên Lỗi":"Others","Số lượng NG":131},{"Tên Lỗi":"Dent","Số lượng NG":111},{"Tên Lỗi":"Scratch","Số lượng NG":108},{"Tên Lỗi":"Overflow","Số lượng NG":81},{"Tên Lỗi":"Black/White spots","Số lượng NG":74},{"Tên Lỗi":"Short shot","Số lượng NG":49}],"ng_items":[{"Mã sản phẩm KH":"MPJ0444","ng":300,"ng_rate":0.0121,"scrap":5.61},{"Mã sản phẩm KH":"GE9938219003","ng":145,"ng_rate":0.0075,"scrap":66.14},{"Mã sản phẩm KH":"S00143","ng":125,"ng_rate":0.0254,"scrap":427.46},{"Mã sản phẩm KH":"MPJ0969","ng":89,"ng_rate":0.0125,"scrap":8.93},{"Mã sản phẩm KH":"67972","ng":85,"ng_rate":0.0013,"scrap":3.76},{"Mã sản phẩm KH":"MPJ1101","ng":84,"ng_rate":0.0131,"scrap":49.22},{"Mã sản phẩm KH":"MPJ0975","ng":82,"ng_rate":0.0045,"scrap":13.44}]},"W03-26":{"oee":{"A":93.68,"P":87.32,"Q":98.95,"OEE":80.94,"downtime":54.0,"semi_fgs":143757,"ng_qty":1529},"plan":{"plan":176170,"actual":179715,"rate":1.0201226088437305},"eff":{"actual":2337,"target":2183.14,"eff":0.9341650956910533},"quality":{"ng_total":1624,"good_total":245627,"ng_rate":0.6568,"scrap_value":662.37},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":596},{"Tên Lỗi":"Dimension OOS","Số lượng NG":268},{"Tên Lỗi":"Scratch","Số lượng NG":179},{"Tên Lỗi":"Dent","Số lượng NG":177},{"Tên Lỗi":"Burn Mark","Số lượng NG":142},{"Tên Lỗi":"Others","Số lượng NG":69},{"Tên Lỗi":"Black/White spots","Số lượng NG":58}],"ng_items":[{"Mã sản phẩm KH":"MPJ1076","ng":412,"ng_rate":0.0244,"scrap":51.71},{"Mã sản phẩm KH":"BM35199-06H","ng":364,"ng_rate":0.0034,"scrap":8.55},{"Mã sản phẩm KH":"GE9938219003","ng":185,"ng_rate":0.0122,"scrap":83.73},{"Mã sản phẩm KH":"P-2161","ng":110,"ng_rate":0.0026,"scrap":3.07},{"Mã sản phẩm KH":"MPJ0968","ng":66,"ng_rate":0.0083,"scrap":24.51},{"Mã sản phẩm KH":"MPJ1100","ng":56,"ng_rate":0.0068,"scrap":27.97},{"Mã sản phẩm KH":"MPJ1410","ng":53,"ng_rate":0.0503,"scrap":8.80}]},"W04-26":{"oee":{"A":96.52,"P":88.91,"Q":99.34,"OEE":85.24,"downtime":12.0,"semi_fgs":88324,"ng_qty":591},"plan":{"plan":110882,"actual":107561,"rate":0.9700492415360473},"eff":{"actual":1499.5,"target":1641.04,"eff":1.0943889132915305},"quality":{"ng_total":945,"good_total":174197,"ng_rate":0.5396,"scrap_value":664.07},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":343},{"Tên Lỗi":"Dent","Số lượng NG":259},{"Tên Lỗi":"Scratch","Số lượng NG":134},{"Tên Lỗi":"Black/White spots","Số lượng NG":60},{"Tên Lỗi":"Burn Mark","Số lượng NG":45},{"Tên Lỗi":"Others","Số lượng NG":44},{"Tên Lỗi":"Short shot","Số lượng NG":27}],"ng_items":[{"Mã sản phẩm KH":"MPJ1076","ng":145,"ng_rate":0.0147,"scrap":18.20},{"Mã sản phẩm KH":"S01815","ng":120,"ng_rate":0.0984,"scrap":49.12},{"Mã sản phẩm KH":"MPJ1432-1","ng":108,"ng_rate":0.0064,"scrap":30.79},{"Mã sản phẩm KH":"GE9938219003","ng":100,"ng_rate":0.0136,"scrap":45.26},{"Mã sản phẩm KH":"BM35198-06","ng":88,"ng_rate":0.0011,"scrap":1.30},{"Mã sản phẩm KH":"MPJ1339","ng":62,"ng_rate":0.0099,"scrap":15.56},{"Mã sản phẩm KH":"S02343-1","ng":61,"ng_rate":0.0094,"scrap":155.03}]},"W05-26":{"oee":{"A":98.78,"P":91.46,"Q":99.64,"OEE":90.02,"downtime":8.5,"semi_fgs":288412,"ng_qty":1048},"plan":{"plan":371419,"actual":340307,"rate":0.9162347645112393},"eff":{"actual":1860,"target":1775.55,"eff":0.9545966798127575},"quality":{"ng_total":774,"good_total":350741,"ng_rate":0.2202,"scrap_value":392.39},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":389},{"Tên Lỗi":"Scratch","Số lượng NG":139},{"Tên Lỗi":"Dent","Số lượng NG":136},{"Tên Lỗi":"Stain mark","Số lượng NG":24},{"Tên Lỗi":"Burr/Flash","Số lượng NG":22},{"Tên Lỗi":"Others","Số lượng NG":17},{"Tên Lỗi":"Short shot","Số lượng NG":15}],"ng_items":[{"Mã sản phẩm KH":"BM35199-06H","ng":176,"ng_rate":0.0016,"scrap":4.14},{"Mã sản phẩm KH":"MPJ1339","ng":93,"ng_rate":0.0100,"scrap":23.34},{"Mã sản phẩm KH":"S02343-1","ng":83,"ng_rate":0.0083,"scrap":210.94},{"Mã sản phẩm KH":"S01815","ng":75,"ng_rate":0.0072,"scrap":30.70},{"Mã sản phẩm KH":"MPJ1076","ng":56,"ng_rate":0.0097,"scrap":7.03},{"Mã sản phẩm KH":"BM35198-06","ng":53,"ng_rate":0.0003,"scrap":0.78},{"Mã sản phẩm KH":"MPJ1644-1","ng":47,"ng_rate":0.0027,"scrap":2.43}]},"W06-26":{"oee":{"A":93.3,"P":88.73,"Q":99.5,"OEE":82.37,"downtime":47.3,"semi_fgs":124431,"ng_qty":628},"plan":{"plan":160167,"actual":137195,"rate":0.8565747001567114},"eff":{"actual":1408,"target":1171.12,"eff":0.8317617973918451},"quality":{"ng_total":754,"good_total":127140,"ng_rate":0.5896,"scrap_value":373.04},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":369},{"Tên Lỗi":"Dent","Số lượng NG":93},{"Tên Lỗi":"Scratch","Số lượng NG":49},{"Tên Lỗi":"Short shot","Số lượng NG":45},{"Tên Lỗi":"Overflow","Số lượng NG":45},{"Tên Lỗi":"Black/White spots","Số lượng NG":41},{"Tên Lỗi":"Others","Số lượng NG":32}],"ng_items":[{"Mã sản phẩm KH":"MPJ1434-1","ng":123,"ng_rate":0.005,"scrap":2.51},{"Mã sản phẩm KH":"MPJ1076","ng":106,"ng_rate":0.0057,"scrap":13.30},{"Mã sản phẩm KH":"MPJ1100","ng":61,"ng_rate":0.0068,"scrap":30.46},{"Mã sản phẩm KH":"S02343-1","ng":61,"ng_rate":0.0101,"scrap":155.03},{"Mã sản phẩm KH":"GE9938219003","ng":58,"ng_rate":0.0089,"scrap":26.25},{"Mã sản phẩm KH":"MPJ1101","ng":57,"ng_rate":0.0061,"scrap":33.40},{"Mã sản phẩm KH":"MPJ1339","ng":40,"ng_rate":0.0084,"scrap":10.04}]},"W07-26":{"oee":{"A":95.0,"P":88.34,"Q":99.56,"OEE":83.55,"downtime":10.0,"semi_fgs":39200,"ng_qty":175},"plan":{"plan":56801,"actual":48614,"rate":0.855865213640605},"eff":{"actual":836,"target":1010.39,"eff":1.2085985812546607},"quality":{"ng_total":301,"good_total":35710,"ng_rate":0.8359,"scrap_value":198.93},"defects":[{"Tên Lỗi":"Others","Số lượng NG":152},{"Tên Lỗi":"Splay mark","Số lượng NG":68},{"Tên Lỗi":"Dent","Số lượng NG":45},{"Tên Lỗi":"Scratch","Số lượng NG":23},{"Tên Lỗi":"Black/White spots","Số lượng NG":5},{"Tên Lỗi":"Bubble/void","Số lượng NG":3},{"Tên Lỗi":"Short shot","Số lượng NG":3}],"ng_items":[{"Mã sản phẩm KH":"MPJ1432-1","ng":120,"ng_rate":0.0154,"scrap":34.21},{"Mã sản phẩm KH":"MPJ1339","ng":46,"ng_rate":0.0057,"scrap":11.55},{"Mã sản phẩm KH":"S02343-1","ng":37,"ng_rate":0.0123,"scrap":94.03},{"Mã sản phẩm KH":"MPJ0867","ng":34,"ng_rate":0.0120,"scrap":6.57},{"Mã sản phẩm KH":"MPJ1076","ng":17,"ng_rate":0.0109,"scrap":2.13},{"Mã sản phẩm KH":"MPJ0866","ng":14,"ng_rate":0.0052,"scrap":10.97},{"Mã sản phẩm KH":"S01890-1","ng":12,"ng_rate":0.0080,"scrap":9.62}]},"W09-26":{"oee":{"A":94.76,"P":90.95,"Q":99.48,"OEE":85.74,"downtime":15.1,"semi_fgs":70522,"ng_qty":366},"plan":{"plan":100700,"actual":73448,"rate":0.7293743793445879},"eff":{"actual":1148.9,"target":1387.08,"eff":1.2073113916498308},"quality":{"ng_total":523,"good_total":97767,"ng_rate":0.5321,"scrap_value":301.28},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":137},{"Tên Lỗi":"Others","Số lượng NG":133},{"Tên Lỗi":"Burn Mark","Số lượng NG":61},{"Tên Lỗi":"Stain mark","Số lượng NG":42},{"Tên Lỗi":"Dent","Số lượng NG":39},{"Tên Lỗi":"Black/White spots","Số lượng NG":37},{"Tên Lỗi":"Burr/Flash","Số lượng NG":26}],"ng_items":[{"Mã sản phẩm KH":"GE9938219003","ng":108,"ng_rate":0.0203,"scrap":49.75},{"Mã sản phẩm KH":"MPJ1432-1","ng":106,"ng_rate":0.0108,"scrap":30.22},{"Mã sản phẩm KH":"S01235","ng":86,"ng_rate":0.0118,"scrap":141.99},{"Mã sản phẩm KH":"MPJ1076","ng":61,"ng_rate":0.0066,"scrap":7.66},{"Mã sản phẩm KH":"MRJ0222","ng":45,"ng_rate":0.0040,"scrap":1.998},{"Mã sản phẩm KH":"MPJ1339","ng":22,"ng_rate":0.0053,"scrap":5.52},{"Mã sản phẩm KH":"MPJ1137-1","ng":20,"ng_rate":0.0010,"scrap":0.23}]},"W10-26":{"oee":{"A":96.3,"P":90.81,"Q":99.47,"OEE":86.99,"downtime":35.0,"semi_fgs":163298,"ng_qty":878},"plan":{"plan":173962,"actual":172402,"rate":0.991032524344397},"eff":{"actual":1882.5,"target":1953.13,"eff":1.037516627953966},"quality":{"ng_total":715,"good_total":167068,"ng_rate":0.4261,"scrap_value":325.79},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":272},{"Tên Lỗi":"Overflow","Số lượng NG":83},{"Tên Lỗi":"Others","Số lượng NG":76},{"Tên Lỗi":"Scratch","Số lượng NG":62},{"Tên Lỗi":"Dent","Số lượng NG":50},{"Tên Lỗi":"Stain mark","Số lượng NG":43},{"Tên Lỗi":"Black/White spots","Số lượng NG":39}],"ng_items":[{"Mã sản phẩm KH":"MPJ1339","ng":183,"ng_rate":0.0103,"scrap":45.93},{"Mã sản phẩm KH":"MPJ1381","ng":87,"ng_rate":0.009,"scrap":71.18},{"Mã sản phẩm KH":"MPJ0867","ng":56,"ng_rate":0.0083,"scrap":10.82},{"Mã sản phẩm KH":"GE9938219003","ng":54,"ng_rate":0.0066,"scrap":24.44},{"Mã sản phẩm KH":"MPJ1432-1","ng":49,"ng_rate":0.0075,"scrap":13.97},{"Mã sản phẩm KH":"MPJ0866","ng":48,"ng_rate":0.0043,"scrap":37.60},{"Mã sản phẩm KH":"S01232","ng":40,"ng_rate":0.0061,"scrap":41.61}]},"W11-26":{"oee":{"A":91.08,"P":90.84,"Q":99.63,"OEE":82.43,"downtime":116.0,"semi_fgs":198324,"ng_qty":734},"plan":{"plan":155007,"actual":154842,"rate":0.9989355319437186},"eff":{"actual":2086.3,"target":1970.96,"eff":0.9447157931150074},"quality":{"ng_total":753,"good_total":160902,"ng_rate":0.4658,"scrap_value":785.69},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":225},{"Tên Lỗi":"Overflow","Số lượng NG":127},{"Tên Lỗi":"Scratch","Số lượng NG":124},{"Tên Lỗi":"Stain mark","Số lượng NG":100},{"Tên Lỗi":"Black/White spots","Số lượng NG":63},{"Tên Lỗi":"Dent","Số lượng NG":38},{"Tên Lỗi":"Burn Mark","Số lượng NG":34}],"ng_items":[{"Mã sản phẩm KH":"VN40254","ng":128,"ng_rate":0.0502,"scrap":500.26},{"Mã sản phẩm KH":"MPJ1339","ng":108,"ng_rate":0.0051,"scrap":27.11},{"Mã sản phẩm KH":"MPJ1188","ng":104,"ng_rate":0.0095,"scrap":20.32},{"Mã sản phẩm KH":"67972","ng":79,"ng_rate":0.0021,"scrap":3.49},{"Mã sản phẩm KH":"GE9938219003","ng":70,"ng_rate":0.0052,"scrap":32.45},{"Mã sản phẩm KH":"MPJ0867","ng":53,"ng_rate":0.0053,"scrap":10.24},{"Mã sản phẩm KH":"S01938","ng":41,"ng_rate":0.0044,"scrap":54.06}]},"W12-26":{"oee":{"A":98.46,"P":91.45,"Q":99.41,"OEE":89.51,"downtime":22.0,"semi_fgs":222832,"ng_qty":1319},"plan":{"plan":220882,"actual":213676,"rate":0.9673762461404732},"eff":{"actual":2248.5,"target":2411.37,"eff":1.0724367368387648},"quality":{"ng_total":921,"good_total":134295,"ng_rate":0.6811,"scrap_value":366.33},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":365},{"Tên Lỗi":"Burn Mark","Số lượng NG":148},{"Tên Lỗi":"Dent","Số lượng NG":116},{"Tên Lỗi":"Discoloration","Số lượng NG":79},{"Tên Lỗi":"Scratch","Số lượng NG":51},{"Tên Lỗi":"Dimension OOS","Số lượng NG":42},{"Tên Lỗi":"Short shot","Số lượng NG":40}],"ng_items":[{"Mã sản phẩm KH":"GE9938219003","ng":209,"ng_rate":0.0123,"scrap":94.59},{"Mã sản phẩm KH":"MPJ1339","ng":175,"ng_rate":0.0197,"scrap":43.93},{"Mã sản phẩm KH":"MPJ0444","ng":76,"ng_rate":0.0100,"scrap":1.42},{"Mã sản phẩm KH":"67972","ng":70,"ng_rate":0.0060,"scrap":3.09},{"Mã sản phẩm KH":"MPJ0867","ng":67,"ng_rate":0.0086,"scrap":12.94},{"Mã sản phẩm KH":"MPJ0970","ng":54,"ng_rate":0.0211,"scrap":6.05},{"Mã sản phẩm KH":"VN40206","ng":45,"ng_rate":0.0210,"scrap":96.11}]},"W13-26":{"oee":{"A":98.02,"P":91.22,"Q":99.49,"OEE":88.96,"downtime":30.0,"semi_fgs":300028,"ng_qty":1524},"plan":{"plan":328179,"actual":337289,"rate":1.027759241145838},"eff":{"actual":2457.6,"target":2428.85,"eff":0.9883021808795763},"quality":{"ng_total":1084,"good_total":238341,"ng_rate":0.4528,"scrap_value":228.0},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":712},{"Tên Lỗi":"Scratch","Số lượng NG":109},{"Tên Lỗi":"Discoloration","Số lượng NG":106},{"Tên Lỗi":"Short shot","Số lượng NG":50},{"Tên Lỗi":"Dimension OOS","Số lượng NG":28},{"Tên Lỗi":"Overflow","Số lượng NG":25},{"Tên Lỗi":"Crack/Damage","Số lượng NG":24}],"ng_items":[{"Mã sản phẩm KH":"MPJ0970","ng":221,"ng_rate":0.0386,"scrap":24.75},{"Mã sản phẩm KH":"70-10080-01","ng":112,"ng_rate":0.0028,"scrap":1.99},{"Mã sản phẩm KH":"MPJ1339","ng":103,"ng_rate":0.0078,"scrap":25.85},{"Mã sản phẩm KH":"MPJ0442","ng":98,"ng_rate":0.0152,"scrap":7.63},{"Mã sản phẩm KH":"67972","ng":78,"ng_rate":0.0016,"scrap":3.45},{"Mã sản phẩm KH":"MPJ1188","ng":78,"ng_rate":0.0136,"scrap":15.24},{"Mã sản phẩm KH":"MRJ0222","ng":63,"ng_rate":0.0098,"scrap":2.80}]},"W14-26":{"oee":{"A":98.76,"P":93.55,"Q":99.71,"OEE":92.13,"downtime":14.0,"semi_fgs":302221,"ng_qty":871},"plan":{"plan":291234,"actual":288692,"rate":0.9912716235054972},"eff":{"actual":2468.52,"target":2384.47,"eff":0.9659504201569672},"quality":{"ng_total":996,"good_total":314609,"ng_rate":0.3156,"scrap_value":326.05},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":453},{"Tên Lỗi":"Discoloration","Số lượng NG":128},{"Tên Lỗi":"Others","Số lượng NG":90},{"Tên Lỗi":"Stain mark","Số lượng NG":68},{"Tên Lỗi":"Scratch","Số lượng NG":52},{"Tên Lỗi":"Dent","Số lượng NG":50},{"Tên Lỗi":"Color difference","Số lượng NG":42}],"ng_items":[{"Mã sản phẩm KH":"MPJ1432-1","ng":199,"ng_rate":0.0093,"scrap":56.73},{"Mã sản phẩm KH":"MPJ1339","ng":122,"ng_rate":0.0054,"scrap":30.62},{"Mã sản phẩm KH":"MPJ0441","ng":96,"ng_rate":0.0057,"scrap":56.42},{"Mã sản phẩm KH":"MPJ1188","ng":92,"ng_rate":0.0102,"scrap":17.98},{"Mã sản phẩm KH":"GE9938697001","ng":72,"ng_rate":0.0013,"scrap":1.20},{"Mã sản phẩm KH":"MPJ0442","ng":63,"ng_rate":0.0043,"scrap":4.91},{"Mã sản phẩm KH":"67972","ng":61,"ng_rate":0.0013,"scrap":2.70}]},"W15-26":{"oee":{"A":93.62,"P":91.92,"Q":99.62,"OEE":85.73,"downtime":41.5,"semi_fgs":152774,"ng_qty":580},"plan":{"plan":170223,"actual":171051,"rate":1.0048642075395218},"eff":{"actual":1961.21,"target":2010.08,"eff":1.0249197665131242},"quality":{"ng_total":572,"good_total":173961,"ng_rate":0.3277,"scrap_value":143.68},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":281},{"Tên Lỗi":"Discoloration","Số lượng NG":81},{"Tên Lỗi":"Stain mark","Số lượng NG":52},{"Tên Lỗi":"Scratch","Số lượng NG":41},{"Tên Lỗi":"Dent","Số lượng NG":38},{"Tên Lỗi":"Others","Số lượng NG":20},{"Tên Lỗi":"Warping","Số lượng NG":16}],"ng_items":[{"Mã sản phẩm KH":"MPJ0444","ng":145,"ng_rate":0.0119,"scrap":2.71},{"Mã sản phẩm KH":"MPJ0876","ng":77,"ng_rate":0.0125,"scrap":22.95},{"Mã sản phẩm KH":"MPJ1434-1","ng":63,"ng_rate":0.0046,"scrap":1.29},{"Mã sản phẩm KH":"P-2161","ng":53,"ng_rate":0.0011,"scrap":1.48},{"Mã sản phẩm KH":"00-443719","ng":48,"ng_rate":0.1379,"scrap":1.47},{"Mã sản phẩm KH":"GE9938219003","ng":35,"ng_rate":0.0031,"scrap":15.84},{"Mã sản phẩm KH":"MPJ0866","ng":26,"ng_rate":0.0056,"scrap":20.37}]},"W16-26":{"oee":{"A":92.85,"P":92.4,"Q":99.47,"OEE":85.33,"downtime":47.0,"semi_fgs":153796,"ng_qty":825},"plan":{"plan":174949,"actual":164815,"rate":0.9420745474395396},"eff":{"actual":2427.52,"target":2541.62,"eff":1.0470025445104887},"quality":{"ng_total":853,"good_total":199630,"ng_rate":0.4255,"scrap_value":206.03},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":348},{"Tên Lỗi":"Bubble/void","Số lượng NG":141},{"Tên Lỗi":"Black/White spots","Số lượng NG":127},{"Tên Lỗi":"Scratch","Số lượng NG":80},{"Tên Lỗi":"Discoloration","Số lượng NG":70},{"Tên Lỗi":"Others","Số lượng NG":30},{"Tên Lỗi":"Dent","Số lượng NG":26}],"ng_items":[{"Mã sản phẩm KH":"MPJ0444","ng":183,"ng_rate":0.0036,"scrap":3.42},{"Mã sản phẩm KH":"87-0615-03","ng":182,"ng_rate":0.0183,"scrap":19.44},{"Mã sản phẩm KH":"MPJ1432-1","ng":110,"ng_rate":0.0114,"scrap":31.36},{"Mã sản phẩm KH":"GE9938219003","ng":88,"ng_rate":0.0053,"scrap":39.83},{"Mã sản phẩm KH":"67972","ng":75,"ng_rate":0.0009,"scrap":3.32},{"Mã sản phẩm KH":"MPJ0867","ng":61,"ng_rate":0.0080,"scrap":11.79},{"Mã sản phẩm KH":"MPJ0876","ng":39,"ng_rate":0.0079,"scrap":11.63}]},"W17-26":{"oee":{"A":97.15,"P":91.11,"Q":99.07,"OEE":87.69,"downtime":13.0,"semi_fgs":100848,"ng_qty":949},"plan":{"plan":141425,"actual":130683,"rate":0.9240445465794591},"eff":{"actual":2700,"target":2507.76,"eff":0.9287994528287318},"quality":{"ng_total":1086,"good_total":138928,"ng_rate":0.7756,"scrap_value":601.01},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":604},{"Tên Lỗi":"Discoloration","Số lượng NG":185},{"Tên Lỗi":"Bubble/void","Số lượng NG":87},{"Tên Lỗi":"Black/White spots","Số lượng NG":77},{"Tên Lỗi":"Scratch","Số lượng NG":40},{"Tên Lỗi":"Others","Số lượng NG":24},{"Tên Lỗi":"Dent","Số lượng NG":20}],"ng_items":[{"Mã sản phẩm KH":"MPJ1432-1","ng":695,"ng_rate":0.0152,"scrap":198.14},{"Mã sản phẩm KH":"87-0615-03","ng":95,"ng_rate":0.1696,"scrap":10.15},{"Mã sản phẩm KH":"MPJ1439","ng":73,"ng_rate":0.0103,"scrap":4.67},{"Mã sản phẩm KH":"MPJ0867","ng":43,"ng_rate":0.0052,"scrap":8.31},{"Mã sản phẩm KH":"T01252-1","ng":41,"ng_rate":0.0068,"scrap":248.14},{"Mã sản phẩm KH":"MPJ0866","ng":29,"ng_rate":0.0041,"scrap":22.72},{"Mã sản phẩm KH":"67972","ng":28,"ng_rate":0.0007,"scrap":1.24}]},"W18-26":{"oee":{"A":96.7,"P":87.71,"Q":99.59,"OEE":84.47,"downtime":5.0,"semi_fgs":55721,"ng_qty":227},"plan":{"plan":54222,"actual":55926,"rate":1.0314263583047472},"eff":{"actual":768.7,"target":742.98,"eff":0.9665380138900416},"quality":{"ng_total":204,"good_total":65625,"ng_rate":0.3099,"scrap_value":78.84},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":77},{"Tên Lỗi":"Scratch","Số lượng NG":36},{"Tên Lỗi":"Short shot","Số lượng NG":23},{"Tên Lỗi":"Discoloration","Số lượng NG":22},{"Tên Lỗi":"Dimension OOS","Số lượng NG":13},{"Tên Lỗi":"Flow mark","Số lượng NG":12},{"Tên Lỗi":"Dent","Số lượng NG":9}],"ng_items":[{"Mã sản phẩm KH":"MPJ1432-1","ng":60,"ng_rate":0.0203,"scrap":17.11},{"Mã sản phẩm KH":"MPJ0938","ng":47,"ng_rate":0.0012,"scrap":0.33},{"Mã sản phẩm KH":"MPJ1501","ng":18,"ng_rate":0.0062,"scrap":1.34},{"Mã sản phẩm KH":"MPJ0867","ng":16,"ng_rate":0.0141,"scrap":3.09},{"Mã sản phẩm KH":"S02343-1","ng":16,"ng_rate":0.0028,"scrap":40.66},{"Mã sản phẩm KH":"MPJ1546","ng":12,"ng_rate":0.0051,"scrap":0.38},{"Mã sản phẩm KH":"S01890-1","ng":10,"ng_rate":0.0036,"scrap":8.02}]},"W19-26":{"oee":{"A":96.64,"P":87.22,"Q":99.82,"OEE":84.14,"downtime":26.5,"semi_fgs":296253,"ng_qty":522},"plan":{"plan":289019,"actual":301097,"rate":1.0417896401274658},"eff":{"actual":2712,"target":2643.80,"eff":0.9748521000680892},"quality":{"ng_total":550,"good_total":207460,"ng_rate":0.2644,"scrap_value":216.93},"defects":[{"Tên Lỗi":"Splay mark","Số lượng NG":237},{"Tên Lỗi":"Discoloration","Số lượng NG":95},{"Tên Lỗi":"Dent","Số lượng NG":54},{"Tên Lỗi":"Black/White spots","Số lượng NG":54},{"Tên Lỗi":"Bubble/void","Số lượng NG":27},{"Tên Lỗi":"Short shot","Số lượng NG":25},{"Tên Lỗi":"Scratch","Số lượng NG":17}],"ng_items":[{"Mã sản phẩm KH":"MPJ1434-1","ng":147,"ng_rate":0.0064,"scrap":3.00},{"Mã sản phẩm KH":"MPJ1339","ng":123,"ng_rate":0.0101,"scrap":30.87},{"Mã sản phẩm KH":"MPJ1644-1","ng":62,"ng_rate":0.0057,"scrap":3.20},{"Mã sản phẩm KH":"GE9938219003","ng":42,"ng_rate":0.0087,"scrap":19.01},{"Mã sản phẩm KH":"MPJ0867","ng":34,"ng_rate":0.0036,"scrap":6.57},{"Mã sản phẩm KH":"S02343-1","ng":24,"ng_rate":0.0025,"scrap":60.99},{"Mã sản phẩm KH":"MPJ0866","ng":20,"ng_rate":0.0030,"scrap":15.67}]},"W20-26":{"oee":{"A":93.71,"P":96.85,"Q":99.75,"OEE":90.53,"downtime":44.0,"semi_fgs":198559,"ng_qty":494},"plan":{"plan":207682,"actual":197611,"rate":0.9515075933398176},"eff":{"actual":2521,"target":2787.74,"eff":1.1058072036808175},"quality":{"ng_total":574,"good_total":155250,"ng_rate":0.3684,"scrap_value":455.44},"defects":[{"Tên Lỗi":"Short shot","Số lượng NG":100},{"Tên Lỗi":"Splay mark","Số lượng NG":100},{"Tên Lỗi":"Black/White spots","Số lượng NG":83},{"Tên Lỗi":"Weld line","Số lượng NG":63},{"Tên Lỗi":"Scratch","Số lượng NG":41},{"Tên Lỗi":"Discoloration","Số lượng NG":35},{"Tên Lỗi":"Bubble/void","Số lượng NG":32}],"ng_items":[{"Mã sản phẩm KH":"ME9938219003","ng":152,"ng_rate":0.0092,"scrap":76.53},{"Mã sản phẩm KH":"GE9938219003","ng":82,"ng_rate":0.0083,"scrap":37.11},{"Mã sản phẩm KH":"87-0123-02","ng":72,"ng_rate":0.0048,"scrap":3.55},{"Mã sản phẩm KH":"MPJ1339","ng":59,"ng_rate":0.0029,"scrap":14.81},{"Mã sản phẩm KH":"MPJ0867","ng":42,"ng_rate":0.0065,"scrap":8.11},{"Mã sản phẩm KH":"MPJ1265","ng":40,"ng_rate":0.0066,"scrap":12.61},{"Mã sản phẩm KH":"VN40270","ng":38,"ng_rate":0.0075,"scrap":239.26}]},"W21-26":{"oee":{"A":94.19,"P":94.2,"Q":99.35,"OEE":88.16,"downtime":51.8,"semi_fgs":406505,"ng_qty":2642},"plan":{"plan":453203,"actual":429228,"rate":0.9470987614821614},"eff":{"actual":2845.45,"target":2918.30,"eff":1.025603577444355},"quality":{"ng_total":2617,"good_total":906701,"ng_rate":0.2878,"scrap_value":462.01},"defects":[{"Tên Lỗi":"Others","Số lượng NG":531},{"Tên Lỗi":"Splay mark","Số lượng NG":494},{"Tên Lỗi":"Burn Mark","Số lượng NG":395},{"Tên Lỗi":"Black/White spots","Số lượng NG":311},{"Tên Lỗi":"Stain mark","Số lượng NG":282},{"Tên Lỗi":"Weld line","Số lượng NG":210},{"Tên Lỗi":"Dent","Số lượng NG":106}],"ng_items":[{"Mã sản phẩm KH":"MPJ0802","ng":670,"ng_rate":0.00096,"scrap":3.19},{"Mã sản phẩm KH":"MPJ1274","ng":532,"ng_rate":0.1124,"scrap":0.0},{"Mã sản phẩm KH":"GE9938219003","ng":498,"ng_rate":0.0148,"scrap":218.82},{"Mã sản phẩm KH":"MPJ1339","ng":253,"ng_rate":0.0316,"scrap":62.04},{"Mã sản phẩm KH":"MPJ1432-1","ng":164,"ng_rate":0.0142,"scrap":46.37},{"Mã sản phẩm KH":"MPJ1076","ng":156,"ng_rate":0.0096,"scrap":19.22},{"Mã sản phẩm KH":"GE9938697001","ng":114,"ng_rate":0.0018,"scrap":1.86}]},"W22-26":{"oee":{"A":90.32,"P":96.74,"Q":99.49,"OEE":86.92,"downtime":93.0,"semi_fgs":338840,"ng_qty":1748},"plan":{"plan":409679,"actual":351777,"rate":0.8586649547572611},"eff":{"actual":2615.5,"target":2508.52,"eff":0.9590970664239206},"quality":{"ng_total":1919,"good_total":540204,"ng_rate":0.354,"scrap_value":320.75},"defects":[{"Tên Lỗi":"Black/White spots","Số lượng NG":695},{"Tên Lỗi":"Splay mark","Số lượng NG":492},{"Tên Lỗi":"Overflow","Số lượng NG":104},{"Tên Lỗi":"Dent","Số lượng NG":81},{"Tên Lỗi":"Burr/Flash","Số lượng NG":80},{"Tên Lỗi":"Short shot","Số lượng NG":74},{"Tên Lỗi":"Burn Mark","Số lượng NG":74}],"ng_items":[{"Mã sản phẩm KH":"AC104X3476P001","ng":400,"ng_rate":0.0351,"scrap":5.88},{"Mã sản phẩm KH":"MPJ1339","ng":287,"ng_rate":0.0278,"scrap":69.94},{"Mã sản phẩm KH":"MPJ0802","ng":229,"ng_rate":0.00075,"scrap":1.08},{"Mã sản phẩm KH":"MPJ1076","ng":152,"ng_rate":0.0074,"scrap":18.51},{"Mã sản phẩm KH":"MPJ1434-1","ng":150,"ng_rate":0.0046,"scrap":2.97},{"Mã sản phẩm KH":"MPJ1101","ng":130,"ng_rate":0.0169,"scrap":73.94},{"Mã sản phẩm KH":"GE9938219003","ng":120,"ng_rate":0.0075,"scrap":52.73}]},"W23-26":{"oee":{"A":89.79,"P":93.3,"Q":99.61,"OEE":83.45,"downtime":95.5,"semi_fgs":588013,"ng_qty":2321},"plan":{"plan":619477,"actual":571985,"rate":0.9233353296409713},"eff":{"actual":2367,"target":2449.22,"eff":1.0347370900630053},"quality":{"ng_total":2269,"good_total":1184177,"ng_rate":0.1912,"scrap_value":431.89},"defects":[{"Tên Lỗi":"Others","Số lượng NG":593},{"Tên Lỗi":"Splay mark","Số lượng NG":477},{"Tên Lỗi":"Black/White spots","Số lượng NG":318},{"Tên Lỗi":"Stain mark","Số lượng NG":295},{"Tên Lỗi":"Scratch","Số lượng NG":177},{"Tên Lỗi":"Dent","Số lượng NG":76},{"Tên Lỗi":"Short shot","Số lượng NG":64}],"ng_items":[{"Mã sản phẩm KH":"MPJ0802","ng":617,"ng_rate":0.000725,"scrap":2.90},{"Mã sản phẩm KH":"MPJ1339","ng":595,"ng_rate":0.0489,"scrap":145.00},{"Mã sản phẩm KH":"67972","ng":155,"ng_rate":0.0020,"scrap":6.65},{"Mã sản phẩm KH":"MPJ0920","ng":119,"ng_rate":0.0042,"scrap":5.00},{"Mã sản phẩm KH":"MPJ0876","ng":111,"ng_rate":0.0131,"scrap":32.12},{"Mã sản phẩm KH":"MPJ1274","ng":110,"ng_rate":0.0991,"scrap":0.0},{"Mã sản phẩm KH":"MPJ1100","ng":95,"ng_rate":0.0398,"scrap":46.07}]}},"trend":{"A":[89.04,98.42,93.68,96.52,98.78,93.3,95.0,94.76,96.3,91.08,98.46,98.02,98.76,93.62,92.85,97.15,96.7,96.64,93.71,94.19,90.32,89.79],"P":[85.64,88.85,87.32,88.91,91.46,88.73,88.34,90.95,90.81,90.84,91.45,91.22,93.55,91.92,92.4,91.11,87.71,87.22,96.85,94.2,96.74,93.3],"Q":[98.58,99.23,98.95,99.34,99.64,99.5,99.56,99.48,99.47,99.63,99.41,99.49,99.71,99.62,99.47,99.07,99.59,99.82,99.75,99.35,99.49,99.61],"OEE":[75.17,86.77,80.94,85.24,90.02,82.37,83.55,85.74,86.99,82.43,89.51,88.96,92.13,85.73,85.33,87.69,84.47,84.14,90.53,88.16,86.92,83.45],"ng_rate":[1.5165,0.6521,0.6568,0.5396,0.2202,0.5896,0.8359,0.5321,0.4261,0.4658,0.6811,0.4528,0.3156,0.3277,0.4255,0.7756,0.3099,0.2644,0.3684,0.2878,0.354,0.1912],"ng_qty":[1027,1523,1624,945,774,754,301,523,715,753,921,1084,996,572,853,1086,204,550,574,2617,1919,2269],"plan":[54794,214580,176170,110882,371419,160167,56801,100700,173962,155007,220882,328179,291234,170223,174949,141425,54222,289019,207682,453203,409679,619477],"actual":[51921,205070,179715,107561,340307,137195,48614,73448,172402,154842,213676,337289,288692,171051,164815,130683,55926,301097,197611,429228,351777,571985],"ach_rate":[94.76,95.57,102.01,97.0,91.62,85.66,85.59,72.94,99.1,99.89,96.74,102.78,99.13,100.49,94.21,92.4,103.14,104.18,95.15,94.71,85.87,92.33],"eff":[86.39,90.95,93.42,109.44,95.46,83.18,120.86,120.73,103.75,94.47,107.24,98.83,96.6,102.49,104.7,92.88,96.65,97.49,110.58,102.56,95.91,103.47],"downtime":[24.0,23.5,54.0,12.0,8.5,47.3,10.0,15.1,35.0,116.0,22.0,30.0,14.0,41.5,47.0,13.0,5.0,26.5,44.0,51.8,93.0,95.5]},"ytd":{"oee":85.74,"A":94.87,"P":90.89,"Q":99.44,"downtime":828.6,"ng_total":22584,"ng_rate":0.3802,"scrap":9348.43},"attend_w23":[{"date":"Mon","present":47,"absent":6,"rate":0.8868},{"date":"Tue","present":47,"absent":5,"rate":0.9038},{"date":"Wed","present":51,"absent":3,"rate":0.9444},{"date":"Thu","present":50,"absent":4,"rate":0.9259},{"date":"Fri","present":53,"absent":5,"rate":0.9138},{"date":"Sat","present":53,"absent":5,"rate":0.9138}]};
+
+const WEEKS = DB.weeks;
+const GRID = 'rgba(255,255,255,.05)';
+const TICK = '#5c6080';
+let selWeek = 'YTD';
+let charts = {};
+let activeTab = 'plan';
+
+// ── Helpers ──
+const fmt = (n, dec=1) => n == null ? '—' : Number(n).toLocaleString('en-US', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+const fmtK = n => n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : String(Math.round(n));
+const G = id => document.getElementById(id)?.getContext('2d');
+const baseOpts = (extra={}) => ({
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}, tooltip:{mode:'index',intersect:false,backgroundColor:'#1e2130',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'#e4e6ef',bodyColor:'#9498b0',padding:10}},
+  scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}}, y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}}}},
+  ...extra
+});
+
+// ── Build week pills ──
+function buildPills() {
+  const c = document.getElementById('weekPills');
+  // YTD pill
+  const ytd = document.createElement('span');
+  ytd.className = 'wp ytd active';
+  ytd.textContent = 'YTD';
+  ytd.onclick = () => selectWeek('YTD');
+  c.appendChild(ytd);
+  WEEKS.forEach(w => {
+    const el = document.createElement('span');
+    el.className = 'wp';
+    el.textContent = w.replace('-26','');
+    el.dataset.week = w;
+    el.onclick = () => selectWeek(w);
+    c.appendChild(el);
+  });
+}
+
+function selectWeek(w) {
+  selWeek = w;
+  document.querySelectorAll('.wp').forEach(el => el.classList.remove('active'));
+  const target = w === 'YTD'
+    ? document.querySelector('.wp.ytd')
+    : document.querySelector(`.wp[data-week="${w}"]`);
+  if(target) target.classList.add('active');
+  document.getElementById('topbarSub').textContent = w === 'YTD'
+    ? 'Injection Moulding · W01-26 → W23-26 · YTD Summary'
+    : `Injection Moulding · ${w} selected`;
+  renderAll();
+}
+
+// ── Tab switching ──
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    activeTab = t.dataset.tab;
+    document.getElementById('page-'+activeTab).classList.add('active');
+    renderAll();
+  };
+});
+
+// ── Chart factory (destroy & recreate) ──
+function makeChart(id, config) {
+  if(charts[id]) { charts[id].destroy(); delete charts[id]; }
+  const ctx = G(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx, config);
+}
+
+// ── Get data for selected week or YTD ──
+function getData() {
+  if(selWeek === 'YTD') return null; // use trend arrays
+  return DB.by_week[selWeek];
+}
+
+// ── Render everything ──
+function renderAll() {
+  const d = getData();
+  if(activeTab === 'plan') renderPlan(d);
+  else if(activeTab === 'eff') renderEff(d);
+  else if(activeTab === 'oee') renderOee(d);
+  else if(activeTab === 'quality') renderQuality(d);
+}
+
+// ── PLAN ──
+function renderPlan(d) {
+  const isYTD = !d;
+  // KPIs
+  if(isYTD) {
+    document.getElementById('kpi-plan-plan').textContent = fmtK(DB.trend.plan.reduce((a,b)=>a+b,0));
+    document.getElementById('kpi-plan-actual').textContent = fmtK(DB.trend.actual.reduce((a,b)=>a+b,0));
+    const avgRate = DB.trend.ach_rate.reduce((a,b)=>a+b,0)/DB.trend.ach_rate.length;
+    document.getElementById('kpi-plan-rate').textContent = fmt(avgRate)+'%';
+  } else {
+    document.getElementById('kpi-plan-plan').textContent = fmtK(d.plan.plan||0);
+    document.getElementById('kpi-plan-actual').textContent = fmtK(d.plan.actual||0);
+    document.getElementById('kpi-plan-rate').textContent = fmt((d.plan.rate||0)*100)+'%';
+  }
+
+  // Plan chart — always show all weeks trend
+  const achColors = DB.trend.ach_rate.map(v => v>=100?'rgba(46,192,124,.6)':v>=90?'rgba(245,166,35,.6)':'rgba(232,93,93,.6)');
+  const achBorder = DB.trend.ach_rate.map(v => v>=100?'#2ec07c':v>=90?'#f5a623':'#e85d5d');
+  makeChart('planChart', {
+    data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[
+      {type:'bar',label:'Plan',data:DB.trend.plan,backgroundColor:'rgba(78,142,247,.3)',borderColor:'#4e8ef7',borderWidth:1,borderRadius:3,order:2},
+      {type:'bar',label:'Actual',data:DB.trend.actual,backgroundColor:'rgba(46,192,124,.45)',borderColor:'#2ec07c',borderWidth:1,borderRadius:3,order:2},
+      {type:'line',label:'Rate %',data:DB.trend.ach_rate,borderColor:'#f5a623',borderWidth:2,pointRadius:3,pointBackgroundColor:achBorder,tension:.3,yAxisID:'y2',order:1},
+    ]},
+    options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},
+      y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>(v/1000).toFixed(0)+'K'}},
+      y2:{position:'right',min:60,max:115,grid:{display:false},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}
+  });
+
+  // Attendance — always W23
+  const att = DB.attend_w23;
+  makeChart('attendChart',{data:{labels:att.map(a=>a.date),datasets:[
+    {type:'bar',label:'Present',data:att.map(a=>a.present),backgroundColor:'rgba(78,142,247,.5)',borderColor:'#4e8ef7',borderWidth:1,borderRadius:3,order:2},
+    {type:'bar',label:'Absent',data:att.map(a=>a.absent),backgroundColor:'rgba(232,93,93,.5)',borderColor:'#e85d5d',borderWidth:1,borderRadius:3,order:2},
+    {type:'line',label:'Rate',data:att.map(a=>+(a.rate*100).toFixed(1)),borderColor:'#2ec07c',borderWidth:2,pointRadius:3,pointBackgroundColor:'#2ec07c',tension:.3,yAxisID:'y2',order:1},
+  ]},options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}}},
+    y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}}},y2:{position:'right',min:80,max:100,grid:{display:false},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+
+  // Achievement rate bar
+  makeChart('achChart',{type:'bar',data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[{label:'Rate %',data:DB.trend.ach_rate,backgroundColor:achColors,borderColor:achBorder,borderWidth:1,borderRadius:3}]},
+    options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{min:60,max:115,grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+}
+
+// ── EFF ──
+function renderEff(d) {
+  const isYTD = !d;
+  if(isYTD) {
+    document.getElementById('kpi-eff-actual').textContent = '44,270';
+    document.getElementById('kpi-eff-target').textContent = '44,235';
+    document.getElementById('kpi-eff-rate').textContent = '99.9%';
+  } else {
+    document.getElementById('kpi-eff-actual').textContent = fmt(d.eff.actual,0);
+    document.getElementById('kpi-eff-target').textContent = fmt(d.eff.target,0);
+    document.getElementById('kpi-eff-rate').textContent = fmt((d.eff.eff||0)*100)+'%';
+  }
+
+  const effColors = DB.trend.eff.map(v=>v>=105?'rgba(46,192,124,.6)':v>=95?'rgba(78,142,247,.55)':v>=85?'rgba(245,166,35,.55)':'rgba(232,93,93,.6)');
+  const effBorder = DB.trend.eff.map(v=>v>=105?'#2ec07c':v>=95?'#4e8ef7':v>=85?'#f5a623':'#e85d5d');
+  const effActual = WEEKS.map(w=>DB.by_week[w].eff.actual||0);
+  const effTarget = WEEKS.map(w=>DB.by_week[w].eff.target||0);
+
+  makeChart('effChart',{data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[
+    {type:'bar',label:'Actual hrs',data:effActual,backgroundColor:'rgba(78,142,247,.45)',borderColor:'#4e8ef7',borderWidth:1,borderRadius:3,order:2},
+    {type:'bar',label:'Target hrs',data:effTarget,backgroundColor:'rgba(92,96,128,.3)',borderColor:'rgba(92,96,128,.5)',borderWidth:1,borderRadius:3,order:2},
+    {type:'line',label:'Efficiency %',data:DB.trend.eff,borderColor:'#2ec07c',borderWidth:2,pointRadius:3,pointBackgroundColor:'#2ec07c',tension:.3,yAxisID:'y2',order:1},
+    {type:'line',label:'100%',data:Array(22).fill(100),borderColor:'#f5a623',borderDash:[5,4],pointRadius:0,borderWidth:1.5,yAxisID:'y2',order:1},
+  ]},options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},
+    y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}}},y2:{position:'right',min:70,max:135,grid:{display:false},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+
+  makeChart('effDistChart',{type:'bar',data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[{label:'Eff %',data:DB.trend.eff,backgroundColor:effColors,borderColor:effBorder,borderWidth:1,borderRadius:3}]},
+    options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{min:70,max:135,grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+}
+
+// ── OEE ──
+function renderOee(d) {
+  const isYTD = !d;
+  const ytd = DB.ytd;
+  document.getElementById('kpi-oee-oee').textContent = fmt(isYTD?ytd.oee:d.oee.OEE)+'%';
+  document.getElementById('kpi-oee-a').textContent = fmt(isYTD?ytd.A:d.oee.A)+'%';
+  document.getElementById('kpi-oee-p').textContent = fmt(isYTD?ytd.P:d.oee.P)+'%';
+  document.getElementById('kpi-oee-q').textContent = fmt(isYTD?ytd.Q:d.oee.Q)+'%';
+  document.getElementById('kpi-oee-dt').textContent = fmt(isYTD?ytd.downtime:d.oee.downtime,1)+'h';
+
+  const oeeColors = DB.trend.OEE.map(v=>v>=85?'rgba(46,192,124,.55)':'rgba(232,93,93,.45)');
+  const oeeBorder = DB.trend.OEE.map(v=>v>=85?'#2ec07c':'#e85d5d');
+
+  // Highlight selected week bar
+  const hlColors = DB.trend.OEE.map((v,i) => {
+    if(!isYTD && WEEKS[i]===selWeek) return 'rgba(248,196,35,.85)';
+    return v>=85?'rgba(46,192,124,.55)':'rgba(232,93,93,.45)';
+  });
+  const hlBorder = DB.trend.OEE.map((v,i) => {
+    if(!isYTD && WEEKS[i]===selWeek) return '#f8c423';
+    return v>=85?'#2ec07c':'#e85d5d';
+  });
+
+  makeChart('oeeBarChart',{data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[
+    {type:'bar',label:'OEE %',data:DB.trend.OEE,backgroundColor:hlColors,borderColor:hlBorder,borderWidth:1,borderRadius:3,order:2},
+    {type:'line',label:'85%',data:Array(22).fill(85),borderColor:'#e85d5d',borderDash:[6,4],pointRadius:0,borderWidth:1.5,order:1},
+  ]},options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{min:65,max:100,grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+
+  makeChart('oeeCompChart',{type:'line',data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[
+    {label:'A',data:DB.trend.A,borderColor:'#4e8ef7',backgroundColor:'rgba(78,142,247,.06)',fill:true,tension:.3,pointRadius:isYTD?2:DB.trend.A.map((_,i)=>WEEKS[i]===selWeek?5:2),borderWidth:2},
+    {label:'P',data:DB.trend.P,borderColor:'#f5a623',backgroundColor:'transparent',tension:.3,pointRadius:isYTD?2:DB.trend.P.map((_,i)=>WEEKS[i]===selWeek?5:2),borderWidth:2,borderDash:[4,3]},
+    {label:'Q',data:DB.trend.Q,borderColor:'#a78bfa',backgroundColor:'transparent',tension:.3,pointRadius:isYTD?2:DB.trend.Q.map((_,i)=>WEEKS[i]===selWeek?5:2),borderWidth:2,borderDash:[2,2]},
+  ]},options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{min:80,max:102,grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>v+'%'}}}}});
+
+  const dtColors = DB.trend.downtime.map((v,i)=>{
+    if(!isYTD && WEEKS[i]===selWeek) return 'rgba(248,196,35,.85)';
+    return v>=50?'rgba(232,93,93,.65)':v>=20?'rgba(245,166,35,.55)':'rgba(78,142,247,.45)';
+  });
+  makeChart('dtChart',{type:'bar',data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[{label:'Downtime',data:DB.trend.downtime,backgroundColor:dtColors,borderColor:dtColors.map(c=>c.replace('.85','1').replace('.65','1').replace('.55','1').replace('.45','1')),borderWidth:1,borderRadius:3}]},
+    options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}},title:{display:true,text:'hrs',color:TICK,font:{size:10}}}}}});
+}
+
+// ── QUALITY ──
+function renderQuality(d) {
+  const isYTD = !d;
+  const ytd = DB.ytd;
+  document.getElementById('kpi-q-ng').textContent = (isYTD?ytd.ng_total:d.quality.ng_total).toLocaleString();
+  document.getElementById('kpi-q-rate').textContent = fmt(isYTD?ytd.ng_rate:d.quality.ng_rate,4)+'%';
+  document.getElementById('kpi-q-good').textContent = fmtK(isYTD?0:d.quality.good_total);
+  document.getElementById('kpi-q-scrap').textContent = '$'+fmt(isYTD?ytd.scrap:d.quality.scrap_value,2);
+
+  const ngRateHighlight = DB.trend.ng_rate.map((v,i)=>{
+    if(!isYTD && WEEKS[i]===selWeek) return 'rgba(248,196,35,.85)';
+    return v>=1?'rgba(232,93,93,.75)':'rgba(245,166,35,.6)';
+  });
+  makeChart('ngRateChart',{data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[
+    {type:'bar',label:'NG Rate %',data:DB.trend.ng_rate,backgroundColor:ngRateHighlight,borderColor:ngRateHighlight,borderWidth:1,borderRadius:3,order:2},
+    {type:'line',label:'1% target',data:Array(22).fill(1),borderColor:'#e85d5d',borderDash:[6,4],pointRadius:0,borderWidth:1.5,order:1},
+  ]},options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{min:0,max:1.8,grid:{color:GRID},ticks:{color:TICK,font:{size:11},callback:v=>v.toFixed(1)+'%'}}}}});
+
+  const ngQtyHighlight = DB.trend.ng_qty.map((_,i)=>(!isYTD&&WEEKS[i]===selWeek)?'rgba(248,196,35,.85)':'rgba(232,93,93,.5)');
+  makeChart('ngQtyChart',{type:'bar',data:{labels:WEEKS.map(w=>w.replace('-26','')),datasets:[{label:'NG Qty',data:DB.trend.ng_qty,backgroundColor:ngQtyHighlight,borderColor:'#e85d5d',borderWidth:1,borderRadius:3}]},
+    options:{...baseOpts(),scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:10},maxRotation:0,autoSkip:false}},y:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}},title:{display:true,text:'pcs',color:TICK,font:{size:10}}}}}});
+
+  // Defects for selected week (or W23 for YTD)
+  const wForDetail = isYTD ? 'W23-26' : selWeek;
+  const wLabel = isYTD ? 'W23-26 (latest)' : selWeek;
+  document.getElementById('defect-week-label').textContent = wLabel;
+  document.getElementById('items-week-label').textContent = wLabel;
+
+  const defects = DB.by_week[wForDetail].defects;
+  makeChart('defectChart',{type:'bar',data:{labels:defects.map(d=>d['Tên Lỗi']),datasets:[{label:'NG Qty',data:defects.map(d=>d['Số lượng NG']),
+    backgroundColor:['rgba(232,93,93,.7)','rgba(78,142,247,.7)','rgba(245,166,35,.7)','rgba(46,192,124,.7)','rgba(167,139,250,.7)','rgba(56,189,248,.7)','rgba(92,96,128,.6)'],
+    borderColor:['#e85d5d','#4e8ef7','#f5a623','#2ec07c','#a78bfa','#38bdf8','#5c6080'],borderWidth:1,borderRadius:3}]},
+    options:{...baseOpts(),indexAxis:'y',scales:{x:{grid:{color:GRID},ticks:{color:TICK,font:{size:11}}},y:{grid:{display:false},ticks:{color:TICK,font:{size:11}}}}}});
+
+  // NG items table
+  const items = DB.by_week[wForDetail].ng_items;
+  const tbody = document.getElementById('ngItemsBody');
+  tbody.innerHTML = items.map(it => {
+    const rate = it.ng_rate*100;
+    const pill = rate>=5?`<span class="pill pill-bad">HIGH</span>`:rate>=1?`<span class="pill pill-warn">WARN</span>`:`<span class="pill pill-ok">OK</span>`;
+    const barW = Math.min(100, (it.ng/items[0].ng)*100).toFixed(0);
+    return `<tr>
+      <td style="color:var(--t)">${it['Mã sản phẩm KH']}</td>
+      <td style="text-align:right;color:var(--t)">${it.ng.toLocaleString()}</td>
+      <td style="text-align:right">${(rate).toFixed(3)}%</td>
+      <td style="text-align:right">$${it.scrap.toFixed(2)}</td>
+      <td>${pill}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Init ──
+buildPills();
+renderAll();
+</script>
+</body>
+</html>
